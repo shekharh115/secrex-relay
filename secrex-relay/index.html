@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+    <title>Secrex — Zero-Trace Encrypted Chat</title>
+    <style>
+        :root {
+          --bg: #0a0e14; --surface: #131922; --elev: #1b2430; --border: #263242;
+          --emerald: #00e676; --cyan: #38bdf8; --amber: #ffb74d; --red: #ff5252;
+          --text: #f1f5f9; --muted: #94a3b8; --mine: #0f3d2e; --peer: #1c2533;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+        .hidden { display: none !important; }
+        .wrap { max-width: 560px; width: 100%; margin: 0 auto; height: 100%; display: flex; flex-direction: column; }
+
+        /* Lobby */
+        #lobby { padding: 24px 18px; overflow-y: auto; gap: 16px; display: flex; flex-direction: column; }
+        .brand { display: flex; align-items: center; justify-content: space-between; }
+        .brand-left { display: flex; align-items: center; gap: 12px; }
+        .logo { width: 42px; height: 42px; border-radius: 12px; background: #0b2c3d; border: 1px solid rgba(56,189,248,.45); display: grid; place-items: center; color: var(--cyan); font-weight: 800; font-size: 18px; }
+        .title { font-size: 20px; font-weight: 800; letter-spacing: 2px; }
+        .sub { font-size: 11px; color: var(--muted); letter-spacing: 1px; margin-top: 2px; }
+        .pill { font-size: 10px; font-weight: 700; padding: 5px 10px; border-radius: 99px; border: 1px solid rgba(56,189,248,.4); background: rgba(56,189,248,.12); color: var(--cyan); letter-spacing: .8px; cursor: pointer; }
+        .pill.warn { color: var(--amber); border-color: rgba(255,183,77,.45); background: rgba(255,183,77,.12); }
+        .pill.ok { color: var(--emerald); border-color: rgba(0,230,118,.45); background: rgba(0,230,118,.12); }
+        .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+        label { font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: 1.1px; text-transform: uppercase; }
+        input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 15px; outline: none; }
+        input:focus { border-color: var(--cyan); }
+        .row { display: flex; gap: 8px; align-items: center; }
+        .btn { border: none; border-radius: 12px; padding: 13px 16px; font-size: 14px; font-weight: 700; cursor: pointer; transition: opacity .15s; }
+        .btn:active { opacity: .8; }
+        .btn-primary { background: var(--cyan); color: #061b26; flex: 1; }
+        .btn-outline { background: transparent; color: var(--emerald); border: 1.5px solid var(--emerald); }
+        .btn-ghost { background: var(--elev); color: var(--text); padding: 11px 14px; }
+        .btn-danger { background: #2e1418; color: var(--red); border: 1px solid rgba(255,82,82,.4); }
+        .features { font-size: 12px; color: var(--muted); line-height: 1.8; }
+        .features span { color: var(--emerald); margin-right: 6px; }
+
+        /* Chat */
+        #chat { flex: 1; display: flex; flex-direction: column; height: 100%; }
+        .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 12px; display: flex; align-items: center; gap: 8px; }
+        .avatar { width: 38px; height: 38px; border-radius: 50%; background: #0b2c3d; border: 1.5px solid var(--cyan); display: grid; place-items: center; color: var(--cyan); font-weight: 800; flex-shrink: 0; }
+        .room-meta { flex: 1; min-width: 0; }
+        .room-name { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .room-status { font-size: 11px; color: var(--cyan); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .icon-btn { background: transparent; border: none; color: var(--muted); font-size: 16px; padding: 6px; cursor: pointer; border-radius: 8px; }
+        .icon-btn:hover { background: var(--elev); }
+        #messages { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+        .sys { align-self: center; background: var(--elev); border: 1px solid var(--border); color: var(--muted); font-size: 12px; padding: 5px 14px; border-radius: 99px; text-align: center; max-width: 90%; }
+        .bubble { max-width: 82%; padding: 9px 13px; border-radius: 16px; border: 1px solid var(--border); word-break: break-word; line-height: 1.4; font-size: 15px; }
+        .bubble.me { align-self: flex-end; background: var(--mine); border-color: rgba(0,230,118,.28); border-top-right-radius: 4px; }
+        .bubble.peer { align-self: flex-start; background: var(--peer); border-top-left-radius: 4px; }
+        .sender { font-size: 12px; font-weight: 700; margin-bottom: 2px; color: var(--cyan); }
+        .meta { display: flex; justify-content: flex-end; gap: 6px; font-size: 10px; color: var(--muted); margin-top: 4px; }
+        .ttl-tag { color: var(--amber); font-weight: 700; }
+        .tick.seen { color: var(--cyan); }
+        .media-btn { color: var(--amber); font-weight: 700; cursor: pointer; font-size: 14px; }
+        .media-btn.done { color: var(--muted); font-weight: 400; cursor: default; }
+        .composer { background: var(--surface); border-top: 1px solid var(--border); padding: 10px; display: flex; gap: 8px; align-items: center; }
+        .composer input { border-radius: 22px; padding: 10px 14px; }
+        .circle-btn { width: 42px; height: 42px; border-radius: 50%; border: none; background: var(--elev); color: var(--cyan); font-size: 18px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
+        .circle-btn.send { background: var(--cyan); color: #061b26; }
+
+        /* Photo overlay & Toast */
+        #photoModal { position: fixed; inset: 0; background: rgba(0,0,0,.96); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+        #photoModal img { max-width: 100%; max-height: 82vh; border-radius: 10px; }
+        #photoModal .hint { color: var(--amber); font-size: 12px; font-weight: 700; margin-bottom: 12px; }
+        #toast { position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%); background: var(--elev); border: 1px solid var(--border); color: var(--text); padding: 9px 16px; border-radius: 12px; font-size: 13px; z-index: 60; opacity: 0; pointer-events: none; transition: opacity .2s; }
+        #toast.show { opacity: 1; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <!-- LOBBY -->
+    <div id="lobby">
+        <div class="brand">
+            <div class="brand-left">
+                <div class="logo">S</div>
+                <div>
+                    <div class="title">SECREX</div>
+                    <div class="sub">ZERO-INSTALL E2EE • RAM ONLY</div>
+                </div>
+            </div>
+            <div class="pill">WEB CRYPTO</div>
+        </div>
+
+        <div class="card">
+            <label>Your Temporary Alias</label>
+            <div class="row">
+                <input id="aliasInput" maxlength="20" placeholder="Enter stealth alias..." autocomplete="off" />
+                <button class="btn btn-ghost" id="randAliasBtn" title="Random Alias">↻</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="row" style="justify-content:space-between;">
+                <label style="color:var(--cyan);">Encrypted Room</label>
+                <button class="btn btn-ghost" id="genRoomBtn" style="padding:5px 10px;font-size:12px;color:var(--emerald);">Generate New</button>
+            </div>
+            <label>Room Code</label>
+            <input id="roomInput" maxlength="12" placeholder="e.g. K7P9M2" autocomplete="off" />
+            <label>Secret Passkey (never sent to server)</label>
+            <input id="passInput" maxlength="32" placeholder="Shared secret passphrase" autocomplete="off" />
+            <div class="row" style="margin-top:6px;">
+                <button class="btn btn-primary" id="joinBtn">Enter Encrypted Room</button>
+                <button class="btn btn-outline" id="copyLinkLobbyBtn">Copy 1-Tap Link</button>
+            </div>
+        </div>
+
+        <div class="card features">
+            <div><span>✓</span>AES-256-GCM encrypted inside your browser before leaving your device</div>
+            <div><span>✓</span>Interoperable live with Secrex Android app &amp; iPhone Safari</div>
+            <div><span>✓</span>Zero accounts, zero cookies, zero history — close tab to shred RAM</div>
+        </div>
+    </div>
+
+    <!-- CHAT -->
+    <div id="chat" class="hidden">
+        <div class="topbar">
+            <div class="avatar" id="roomAvatar">R</div>
+            <div class="room-meta">
+                <div class="room-name" id="roomTitle">Room</div>
+                <div class="room-status" id="roomStatus">Connecting...</div>
+            </div>
+            <div class="pill" id="ttlPill" title="Disappearing timer">TTL</div>
+            <button class="icon-btn" id="shareLinkBtn" title="Copy 1-Tap Invite Link">🔗</button>
+            <button class="icon-btn" id="nukeBtn" title="Wipe Everyone's RAM" style="color:var(--amber);">🗑</button>
+            <button class="icon-btn" id="leaveBtn" title="Leave & Wipe" style="color:var(--red);">✕</button>
+        </div>
+
+        <div id="messages"></div>
+
+        <div class="composer">
+            <input type="file" id="photoInput" accept="image/*" class="hidden" />
+            <button class="circle-btn" id="photoBtn" title="Send View-Once Photo">+</button>
+            <input id="msgInput" placeholder="Encrypted message..." autocomplete="off" />
+            <button class="circle-btn send" id="sendBtn" title="Send">➤</button>
+        </div>
+    </div>
+</div>
+
+<div id="photoModal" class="hidden">
+    <div class="hint">VIEW ONCE • TAP ANYWHERE TO SHRED FROM RAM</div>
+    <img id="photoPreview" alt="View-once encrypted photo" />
+</div>
+<div id="toast"></div>
+
+<script>
+    (() => {
+      const enc = new TextEncoder();
+      const dec = new TextDecoder();
+      const ttlOptions = [0, 10, 30, 60];
+      const clientId = "web-" + Math.random().toString(36).slice(2, 12);
+
+      let ws = null, aesKey = null, roomCode = "", passkey = "", alias = "";
+      let ttlIdx = 0, typingTimer = null, localTyping = false;
+      let activeMessages = [], viewingPhotoId = null;
+      const typingSet = new Set();
+
+      const $ = (id) => document.getElementById(id);
+
+      function toast(text) {
+        const el = $("toast");
+        el.textContent = text;
+        el.classList.add("show");
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove("show"), 2600);
+      }
+
+      function randToken(len) {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        const arr = crypto.getRandomValues(new Uint8Array(len));
+        return Array.from(arr, (b) => chars[b % chars.length]).join("");
+      }
+
+      function randAlias() {
+        const p = ["Ghost", "Cipher", "Shadow", "Phantom", "Nova", "Vortex", "Echo"];
+        return `${p[Math.floor(Math.random() * p.length)]}_${100 + Math.floor(Math.random() * 900)}`;
+      }
+
+      function toB64(bytes) {
+        let bin = "";
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin);
+      }
+
+      function fromB64(str) {
+        const bin = atob(str);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+
+      async function sha256Hex(str) {
+        const buf = await crypto.subtle.digest("SHA-256", enc.encode(str));
+        return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+      }
+
+      // Matches Android SecrexCrypto.deriveRoomKey() byte-for-byte
+      async function deriveKey(code, secret) {
+        const base = await crypto.subtle.importKey("raw", enc.encode(secret), "PBKDF2", false, ["deriveKey"]);
+        return crypto.subtle.deriveKey(
+          { name: "PBKDF2", salt: enc.encode("secrex-e2ee-v1:" + code.toUpperCase()), iterations: 65536, hash: "SHA-256" },
+          base,
+          { name: "AES-GCM", length: 256 },
+          false,
+          ["encrypt", "decrypt"]
+        );
+      }
+
+      async function encryptText(plain) {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, tagLength: 128 }, aesKey, enc.encode(plain)));
+        const combined = new Uint8Array(12 + ct.length);
+        combined.set(iv, 0);
+        combined.set(ct, 12);
+        return toB64(combined);
+      }
+
+      async function decryptText(b64) {
+        try {
+          const combined = fromB64(b64);
+          if (combined.length <= 12) return null;
+          const iv = combined.slice(0, 12);
+          const ct = combined.slice(12);
+          const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv, tagLength: 128 }, aesKey, ct);
+          return dec.decode(plain);
+        } catch { return null; }
+      }
+
+      // IMA-ADPCM decoder (matches Android SecrexAudio.kt at 8000 Hz)
+      function playAdpcmBase64(b64, onDone) {
+        const IDX = [-1,-1,-1,-1,2,4,6,8,-1,-1,-1,-1,2,4,6,8];
+        const STEP = [7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767];
+        try {
+          const bytes = fromB64(b64);
+          const floats = new Float32Array(bytes.length * 2);
+          let pred = 0, idx = 0, pos = 0;
+          for (const byte of bytes) {
+            for (const nib of [byte & 0x0f, (byte >> 4) & 0x0f]) {
+              const step = STEP[idx];
+              let d = step >> 3;
+              if (nib & 4) d += step;
+              if (nib & 2) d += step >> 1;
+              if (nib & 1) d += step >> 2;
+              pred = Math.max(-32768, Math.min(32767, (nib & 8) ? pred - d : pred + d));
+              idx = Math.max(0, Math.min(88, idx + IDX[nib]));
+              floats[pos++] = pred / 32768;
+            }
+          }
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const buf = ctx.createBuffer(1, floats.length, 8000);
+          buf.getChannelData(0).set(floats);
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(ctx.destination);
+          src.onended = () => { ctx.close(); onDone(); };
+          src.start();
+        } catch { onDone(); }
+      }
+
+      function nowTime() {
+        const d = new Date();
+        return d.getHours().toString().padStart(2, "0") + ":" + d.getMinutes().toString().padStart(2, "0");
+      }
+
+      function shareInviteLink(code, pass) {
+        const cleanCode = code.trim().toUpperCase();
+        const cleanPass = pass.trim();
+        if (cleanCode.length < 4 || cleanPass.length < 4) return toast("Room Code & Passkey need 4+ chars");
+        const url = `${location.origin}/#${encodeURIComponent(cleanCode)}:${encodeURIComponent(cleanPass)}`;
+        navigator.clipboard?.writeText(url).then(() => toast("1-Tap Invite Link copied (key stays in #hash)")).catch(() => prompt("Copy this 1-Tap Invite Link:", url));
+      }
+
+      function renderMessages() {
+        const box = $("messages");
+        box.textContent = "";
+        const now = Date.now();
+        for (const m of activeMessages) {
+          if (m.sys) {
+            const div = document.createElement("div");
+            div.className = "sys";
+            div.textContent = m.text;
+            box.appendChild(div);
+            continue;
+          }
+          const wrap = document.createElement("div");
+          wrap.className = "bubble " + (m.me ? "me" : "peer");
+
+          if (!m.me) {
+            const s = document.createElement("div");
+            s.className = "sender";
+            s.textContent = m.sender;
+            wrap.appendChild(s);
+          }
+
+          const body = document.createElement("div");
+          if (m.isPhoto) {
+            body.className = "media-btn" + (m.opened ? " done" : "");
+            body.textContent = m.opened ? "Photo viewed & shredded" : "🔒 View-Once Photo • Tap to reveal";
+            if (!m.opened && m.b64) {
+              body.onclick = () => {
+                viewingPhotoId = m.id;
+                $("photoPreview").src = "data:image/jpeg;base64," + m.b64;
+                $("photoModal").classList.remove("hidden");
+              };
+            }
+          } else if (m.isVoice) {
+            body.className = "media-btn" + (m.opened ? " done" : "");
+            body.textContent = m.opened ? "Voice note played & shredded" : `▶ Listen-Once Voice (${m.dur}s) • Tap to play`;
+            if (!m.opened && m.b64) {
+              body.onclick = () => {
+                const audioB64 = m.b64;
+                m.b64 = null;
+                body.textContent = `Playing (${m.dur}s)...`;
+                playAdpcmBase64(audioB64, () => { m.opened = true; renderMessages(); });
+              };
+            }
+          } else {
+            body.textContent = m.text;
+          }
+          wrap.appendChild(body);
+
+          const meta = document.createElement("div");
+          meta.className = "meta";
+          if (m.exp) {
+            const rem = Math.max(0, Math.ceil((m.exp - now) / 1000));
+            const t = document.createElement("span");
+            t.className = "ttl-tag";
+            t.textContent = rem + "s";
+            meta.appendChild(t);
+          }
+          const ts = document.createElement("span");
+          ts.textContent = m.ts;
+          meta.appendChild(ts);
+          if (m.me) {
+            const tk = document.createElement("span");
+            tk.className = "tick" + (m.seen ? " seen" : "");
+            tk.textContent = m.seen ? "✓✓" : "✓";
+            meta.appendChild(tk);
+          }
+          wrap.appendChild(meta);
+          box.appendChild(wrap);
+        }
+        box.scrollTop = box.scrollHeight;
+      }
+
+      function updateSubtitle(count) {
+        if (typingSet.size > 0) {
+          $("roomStatus").textContent = Array.from(typingSet).slice(0, 2).join(", ") + " typing...";
+          $("roomStatus").style.color = "var(--cyan)";
+        } else if (count <= 1) {
+          $("roomStatus").textContent = "E2EE Ready • Tap 🔗 to invite friend";
+          $("roomStatus").style.color = "var(--amber)";
+        } else {
+          $("roomStatus").textContent = `AES-256-GCM • ${count} in room`;
+          $("roomStatus").style.color = "var(--emerald)";
+        }
+      }
+
+      async function sendPacket(obj, noQueue = false) {
+        if (!ws || ws.readyState !== 1 || !aesKey) return;
+        const d = await encryptText(JSON.stringify(obj));
+        ws.send(JSON.stringify({ t: "RELAY", d, noQueue }));
+      }
+
+      async function enterRoom() {
+        alias = ($("aliasInput").value.trim() || randAlias()).replace(/[|,]/g, "_");
+        roomCode = $("roomInput").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+        passkey = $("passInput").value.trim();
+        if (roomCode.length < 4 || passkey.length < 4) return toast("Room Code & Passkey must be 4+ characters");
+
+        $("joinBtn").disabled = true;
+        $("joinBtn").textContent = "Deriving AES-256 key...";
+
+        aesKey = await deriveKey(roomCode, passkey);
+        const roomHash = await sha256Hex("secrex-room:" + roomCode);
+        const wsProto = location.protocol === "https:" ? "wss://" : "ws://";
+
+        activeMessages = [{ sys: true, text: `AES-256-GCM active in Room ${roomCode} • RAM only` }];
+        $("lobby").classList.add("hidden");
+        $("chat").classList.remove("hidden");
+        $("roomTitle").textContent = "Room " + roomCode;
+        $("roomAvatar").textContent = roomCode[0];
+        renderMessages();
+
+        let lastCount = 1;
+        ws = new WebSocket(wsProto + location.host);
+
+        ws.onopen = async () => {
+          ws.send(JSON.stringify({ t: "JOIN", r: roomHash, cid: clientId }));
+          await sendPacket({ t: "HELLO", s: alias, tok: "" }, true);
+          updateSubtitle(1);
+        };
+
+        ws.onmessage = async (ev) => {
+          let msg;
+          try { msg = JSON.parse(ev.data); } catch { return; }
+          if (msg.t === "COUNT") {
+            lastCount = msg.n || 1;
+            if (lastCount <= 1) typingSet.clear();
+            updateSubtitle(lastCount);
+            return;
+          }
+          if (msg.t === "RELAY" && msg.d) {
+            const plain = await decryptText(msg.d);
+            if (!plain) {
+              activeMessages.push({ sys: true, text: "Blocked unreadable packet (wrong passkey)" });
+              return renderMessages();
+            }
+            let pkt;
+            try { pkt = JSON.parse(plain); } catch { return; }
+            const type = pkt.t;
+            const sender = pkt.s || "Peer";
+            const exp = pkt.ttl > 0 ? Date.now() + pkt.ttl * 1000 : null;
+
+            if (type === "MSG") {
+              typingSet.delete(sender);
+              activeMessages.push({ id: pkt.id || crypto.randomUUID(), sender, text: pkt.b || "", me: false, exp, ts: nowTime() });
+              if (pkt.id) sendPacket({ t: "SEEN", id: pkt.id }, true);
+            } else if (type === "PHOTO" && pkt.b64) {
+              typingSet.delete(sender);
+              activeMessages.push({ id: pkt.id || crypto.randomUUID(), sender, isPhoto: true, b64: pkt.b64, opened: false, me: false, exp, ts: nowTime() });
+            } else if (type === "VOICE" && pkt.b64) {
+              typingSet.delete(sender);
+              activeMessages.push({ id: pkt.id || crypto.randomUUID(), sender, isVoice: true, b64: pkt.b64, dur: pkt.dur || 1, opened: false, me: false, exp, ts: nowTime() });
+            } else if (type === "SEEN" || type === "ACK") {
+              const hit = activeMessages.find((x) => x.id === pkt.id && x.me);
+              if (hit) hit.seen = true;
+            } else if (type === "TYPE_ON") {
+              typingSet.add(sender);
+            } else if (type === "TYPE_OFF") {
+              typingSet.delete(sender);
+            } else if (type === "HELLO") {
+              activeMessages.push({ sys: true, text: `${sender} joined the encrypted room` });
+              sendPacket({ t: "PONG", s: alias, tok: "" }, true);
+            } else if (type === "BYE") {
+              typingSet.delete(sender);
+              activeMessages.push({ sys: true, text: `${sender} went offline` });
+            } else if (type === "NUKE") {
+              typingSet.clear();
+              activeMessages = [{ sys: true, text: `${sender} wiped chat from RAM` }];
+            }
+            updateSubtitle(lastCount);
+            renderMessages();
+          }
+        };
+
+        ws.onclose = () => {
+          if (!$("chat").classList.contains("hidden")) {
+            toast("Disconnected. Chat wiped from RAM.");
+            leaveRoom(false);
+          }
+        };
+      }
+
+      function leaveRoom(sendBye = true) {
+        if (sendBye && ws && ws.readyState === 1) sendPacket({ t: "BYE", s: alias }, true);
+        if (ws) { try { ws.close(); } catch {} ws = null; }
+        aesKey = null; activeMessages = []; typingSet.clear();
+        $("chat").classList.add("hidden");
+        $("lobby").classList.remove("hidden");
+        $("joinBtn").disabled = false;
+        $("joinBtn").textContent = "Enter Encrypted Room";
+      }
+
+      async function sendText() {
+        const text = $("msgInput").value.trim();
+        if (!text) return;
+        $("msgInput").value = "";
+        const ttl = ttlOptions[ttlIdx];
+        const id = crypto.randomUUID ? crypto.randomUUID() : randToken(12);
+        if (localTyping) { localTyping = false; sendPacket({ t: "TYPE_OFF", s: alias }, true); }
+        await sendPacket({ t: "MSG", id, s: alias, ttl, b: text }, false);
+        activeMessages.push({ id, sender: alias, text, me: true, seen: false, exp: ttl > 0 ? Date.now() + ttl * 1000 : null, ts: nowTime() });
+        renderMessages();
+      }
+
+      function sendPhotoFile(file) {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = async () => {
+          URL.revokeObjectURL(url);
+          const maxDim = 480;
+          const ratio = Math.min(maxDim / img.width, maxDim / img.height, 1);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(img.width * ratio));
+          canvas.height = Math.max(1, Math.round(img.height * ratio));
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          let q = 0.68, dataUrl = "";
+          do {
+            dataUrl = canvas.toDataURL("image/jpeg", q);
+            q -= 0.12;
+          } while (dataUrl.length > 25000 && q >= 0.2);
+
+          const b64 = dataUrl.split(",")[1];
+          if (!b64 || b64.length > 26000) return toast("Photo too large after compression");
+          const ttl = ttlOptions[ttlIdx];
+          const id = crypto.randomUUID ? crypto.randomUUID() : randToken(12);
+          await sendPacket({ t: "PHOTO", id, s: alias, ttl, b64 }, false);
+          activeMessages.push({ id, sender: alias, isPhoto: true, opened: true, me: true, seen: false, exp: ttl > 0 ? Date.now() + ttl * 1000 : null, ts: nowTime() });
+          renderMessages();
+        };
+        img.src = url;
+      }
+
+      // Event wiring
+      $("aliasInput").value = randAlias();
+      $("roomInput").value = randToken(6);
+      $("passInput").value = randToken(8);
+      $("randAliasBtn").onclick = () => ($("aliasInput").value = randAlias());
+      $("genRoomBtn").onclick = () => { $("roomInput").value = randToken(6); $("passInput").value = randToken(8); toast("Generated fresh Room & Passkey"); };
+      $("copyLinkLobbyBtn").onclick = () => shareInviteLink($("roomInput").value, $("passInput").value);
+      $("joinBtn").onclick = enterRoom;
+      $("sendBtn").onclick = sendText;
+      $("msgInput").onkeydown = (e) => { if (e.key === "Enter") sendText(); };
+      $("msgInput").oninput = () => {
+        if (!localTyping && $("msgInput").value) { localTyping = true; sendPacket({ t: "TYPE_ON", s: alias }, true); }
+        clearTimeout(typingTimer);
+        typingTimer = setTimeout(() => { if (localTyping) { localTyping = false; sendPacket({ t: "TYPE_OFF", s: alias }, true); } }, 1500);
+      };
+      $("ttlPill").onclick = () => {
+        ttlIdx = (ttlIdx + 1) % ttlOptions.length;
+        const sec = ttlOptions[ttlIdx];
+        $("ttlPill").textContent = sec === 0 ? "TTL" : sec + "s";
+        $("ttlPill").className = sec === 0 ? "pill" : "pill warn";
+        toast(sec === 0 ? "Disappearing timer OFF" : `Messages self-destruct in ${sec}s`);
+      };
+      $("shareLinkBtn").onclick = () => shareInviteLink(roomCode, passkey);
+      $("nukeBtn").onclick = async () => {
+        await sendPacket({ t: "NUKE", s: alias }, true);
+        activeMessages = [{ sys: true, text: "You wiped chat history from RAM" }];
+        renderMessages();
+      };
+      $("leaveBtn").onclick = () => leaveRoom(true);
+      $("photoBtn").onclick = () => $("photoInput").click();
+      $("photoInput").onchange = (e) => { if (e.target.files[0]) sendPhotoFile(e.target.files[0]); e.target.value = ""; };
+      $("photoModal").onclick = () => {
+        $("photoModal").classList.add("hidden");
+        $("photoPreview").src = "";
+        const hit = activeMessages.find((m) => m.id === viewingPhotoId);
+        if (hit) { hit.b64 = null; hit.opened = true; }
+        viewingPhotoId = null;
+        renderMessages();
+      };
+
+      // 1-second TTL shredder
+      setInterval(() => {
+        const now = Date.now();
+        const before = activeMessages.length;
+        activeMessages = activeMessages.filter((m) => !m.exp || m.exp > now);
+        if (activeMessages.length !== before || activeMessages.some((m) => m.exp)) renderMessages();
+      }, 1000);
+
+      // Auto-join from 1-Tap #ROOM:PASSKEY link & wipe key from browser URL bar
+      if (location.hash.length > 5 && location.hash.includes(":")) {
+        const raw = location.hash.slice(1);
+        const sep = raw.indexOf(":");
+        const c = decodeURIComponent(raw.slice(0, sep));
+        const p = decodeURIComponent(raw.slice(sep + 1));
+        history.replaceState(null, "", location.pathname);
+        if (c.length >= 4 && p.length >= 4) {
+          $("roomInput").value = c.toUpperCase();
+          $("passInput").value = p;
+          enterRoom();
+        }
+      }
+    })();
+</script>
+</body>
+</html>
