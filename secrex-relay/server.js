@@ -7,11 +7,11 @@ const { getMessaging } = require("firebase-admin/messaging");
 
 const PORT = process.env.PORT || 8080;
 const MAX_PAYLOAD_BYTES = 64 * 1024;
-const WAKE_COOLDOWN_MS = 5000;
+const WAKE_COOLDOWN_MS = 8000;
 
-// 5-Minute RAM-only blind queue (zero DB, zero disk, stores only unreadable ciphertext)
-const QUEUE_TTL_MS = 5 * 60 * 1000;
-const MAX_QUEUE_PER_ROOM = 20;
+// 6-Hour RAM-only blind queue (zero DB, zero disk, stores only unreadable ciphertext)
+const QUEUE_TTL_MS = 6 * 60 * 60 * 1000;
+const MAX_QUEUE_PER_ROOM = 30;
 const MAX_QUEUED_ROOMS = 500;
 
 let fcmReady = false;
@@ -26,10 +26,9 @@ if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
   }
 }
 
-const rooms = new Map();        // Map<roomHash, Set<WebSocket>>
-const pendingQueue = new Map(); // Map<roomHash, Array<{ d, cid, ts }>>
-const wakeCooldown = new Map(); // Map<tokenSuffix, lastTimestamp>
-
+const rooms = new Map();
+const pendingQueue = new Map();
+const wakeCooldown = new Map();
 const webClientPath = path.join(__dirname, "index.html");
 
 const server = http.createServer((req, res) => {
@@ -39,7 +38,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Serve Zero-Install Secrex Web App on the same HTTPS port
   if (req.method === "GET" && (req.url === "/" || req.url.startsWith("/?"))) {
     fs.readFile(webClientPath, "utf8", (err, html) => {
       if (err) {
@@ -62,10 +60,7 @@ const server = http.createServer((req, res) => {
   res.end("Not found");
 });
 
-const wss = new WebSocketServer({
-  server,
-  maxPayload: MAX_PAYLOAD_BYTES
-});
+const wss = new WebSocketServer({ server, maxPayload: MAX_PAYLOAD_BYTES });
 
 function broadcastCount(roomHash) {
   const peers = rooms.get(roomHash);
@@ -85,7 +80,6 @@ function flushQueueForClient(ws, roomHash) {
 
   for (const item of queued) {
     if (now - item.ts > QUEUE_TTL_MS) continue;
-    // Do not echo a client's own queued message back to the same device
     const isSameSender = ws.cid && item.cid && ws.cid === item.cid;
     if (isSameSender) {
       remaining.push(item);
@@ -94,11 +88,8 @@ function flushQueueForClient(ws, roomHash) {
     }
   }
 
-  if (remaining.length > 0) {
-    pendingQueue.set(roomHash, remaining);
-  } else {
-    pendingQueue.delete(roomHash);
-  }
+  if (remaining.length > 0) pendingQueue.set(roomHash, remaining);
+  else pendingQueue.delete(roomHash);
 }
 
 function enqueueBlindPacket(roomHash, cipherData, cid) {
@@ -108,9 +99,7 @@ function enqueueBlindPacket(roomHash, cipherData, cid) {
   }
   const list = pendingQueue.get(roomHash);
   list.push({ d: cipherData, cid: cid || null, ts: Date.now() });
-  if (list.length > MAX_QUEUE_PER_ROOM) {
-    list.shift();
-  }
+  if (list.length > MAX_QUEUE_PER_ROOM) list.shift();
 }
 
 function removeClientFromRoom(ws) {
@@ -119,31 +108,26 @@ function removeClientFromRoom(ws) {
   const peers = rooms.get(roomHash);
   if (peers) {
     peers.delete(ws);
-    if (peers.size === 0) {
-      rooms.delete(roomHash);
-    } else {
-      broadcastCount(roomHash);
-    }
+    if (peers.size === 0) rooms.delete(roomHash);
+    else broadcastCount(roomHash);
   }
   ws.roomHash = null;
 }
 
-async function handleWakeRequest(ws, token, channelHash) {
-  if (!fcmReady) {
+async function handleWakeRequest(ws, token, channelHash, silent) {
+  const sendResult = (ok, err) => {
     if (ws.readyState === 1) {
-      ws.send(JSON.stringify({ t: "WAKE_RESULT", ok: false, err: "Push not configured on server" }));
+      ws.send(JSON.stringify({ t: "WAKE_RESULT", ok, silent: !!silent, err: err || "" }));
     }
-    return;
-  }
+  };
+
+  if (!fcmReady) return sendResult(false, "Push not configured on server");
 
   const now = Date.now();
   const rateKey = token.slice(-24);
   const last = wakeCooldown.get(rateKey) || 0;
   if (now - last < WAKE_COOLDOWN_MS) {
-    if (ws.readyState === 1) {
-      ws.send(JSON.stringify({ t: "WAKE_RESULT", ok: false, err: "Wait a few seconds before pinging again" }));
-    }
-    return;
+    return sendResult(false, "Wait a few seconds before pinging again");
   }
   wakeCooldown.set(rateKey, now);
 
@@ -153,13 +137,9 @@ async function handleWakeRequest(ws, token, channelHash) {
       data: { type: "PING", ch: channelHash },
       android: { priority: "high", ttl: 60000 }
     });
-    if (ws.readyState === 1) {
-      ws.send(JSON.stringify({ t: "WAKE_RESULT", ok: true }));
-    }
+    sendResult(true);
   } catch {
-    if (ws.readyState === 1) {
-      ws.send(JSON.stringify({ t: "WAKE_RESULT", ok: false, err: "Peer unreachable or token expired" }));
-    }
+    sendResult(false, "Peer unreachable or token expired");
   }
 }
 
@@ -168,17 +148,11 @@ wss.on("connection", (ws) => {
   ws.roomHash = null;
   ws.cid = null;
 
-  ws.on("pong", () => {
-    ws.isAlive = true;
-  });
+  ws.on("pong", () => { ws.isAlive = true; });
 
   ws.on("message", (raw) => {
     let msg;
-    try {
-      msg = JSON.parse(raw.toString("utf8"));
-    } catch {
-      return;
-    }
+    try { msg = JSON.parse(raw.toString("utf8")); } catch { return; }
 
     if (msg.t === "JOIN" && typeof msg.r === "string" && msg.r.length === 64) {
       removeClientFromRoom(ws);
@@ -202,7 +176,6 @@ wss.on("connection", (ws) => {
           delivered++;
         }
       }
-      // Hold encrypted packet in RAM for up to 5 min if peer hasn't opened app yet
       if (delivered === 0 && msg.noQueue !== true) {
         enqueueBlindPacket(ws.roomHash, msg.d, ws.cid);
       }
@@ -216,7 +189,7 @@ wss.on("connection", (ws) => {
       typeof msg.ch === "string" &&
       msg.ch.length === 64
     ) {
-      handleWakeRequest(ws, msg.token, msg.ch);
+      handleWakeRequest(ws, msg.token, msg.ch, msg.silent === true);
     }
   });
 
@@ -224,7 +197,6 @@ wss.on("connection", (ws) => {
   ws.on("error", () => removeClientFromRoom(ws));
 });
 
-// Keepalive pings + automatic RAM purge of expired queued packets
 const heartbeat = setInterval(() => {
   const now = Date.now();
   for (const [key, ts] of wakeCooldown.entries()) {

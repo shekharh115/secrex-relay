@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-    <title>Secrex — Zero-Trace Encrypted Chat</title>
+    <title>Secrex — Instant Private Chat</title>
     <style>
         :root {
           --bg: #0a0e14; --surface: #131922; --elev: #1b2430; --border: #263242;
-          --emerald: #00e676; --cyan: #38bdf8; --amber: #ffb74d; --red: #ff5252;
+          --emerald: #00e676; --cyan: #38bdf8; --violet: #a78bfa; --amber: #ffb74d; --red: #ff5252;
           --text: #f1f5f9; --muted: #94a3b8; --mine: #0f3d2e; --peer: #1c2533;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -15,8 +15,12 @@
         .hidden { display: none !important; }
         .wrap { max-width: 560px; width: 100%; margin: 0 auto; height: 100%; display: flex; flex-direction: column; }
 
-        /* Lobby */
-        #lobby { padding: 24px 18px; overflow-y: auto; gap: 16px; display: flex; flex-direction: column; }
+        #appBanner { background: #003d20; border-bottom: 1px solid rgba(0,230,118,.4); padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        #appBanner span { font-size: 12px; color: var(--text); }
+        #openAppBtn { background: var(--emerald); color: #041c0f; text-decoration: none; font-size: 12px; font-weight: 800; padding: 6px 12px; border-radius: 9px; white-space: nowrap; }
+        #dismissBannerBtn { background: transparent; border: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 2px 6px; }
+
+        #lobby { padding: 22px 18px; overflow-y: auto; gap: 14px; display: flex; flex-direction: column; }
         .brand { display: flex; align-items: center; justify-content: space-between; }
         .brand-left { display: flex; align-items: center; gap: 12px; }
         .logo { width: 42px; height: 42px; border-radius: 12px; background: #0b2c3d; border: 1px solid rgba(56,189,248,.45); display: grid; place-items: center; color: var(--cyan); font-weight: 800; font-size: 18px; }
@@ -24,30 +28,26 @@
         .sub { font-size: 11px; color: var(--muted); letter-spacing: 1px; margin-top: 2px; }
         .pill { font-size: 10px; font-weight: 700; padding: 5px 10px; border-radius: 99px; border: 1px solid rgba(56,189,248,.4); background: rgba(56,189,248,.12); color: var(--cyan); letter-spacing: .8px; cursor: pointer; }
         .pill.warn { color: var(--amber); border-color: rgba(255,183,77,.45); background: rgba(255,183,77,.12); }
-        .pill.ok { color: var(--emerald); border-color: rgba(0,230,118,.45); background: rgba(0,230,118,.12); }
         .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
         label { font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: 1.1px; text-transform: uppercase; }
         input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 15px; outline: none; }
         input:focus { border-color: var(--cyan); }
         .row { display: flex; gap: 8px; align-items: center; }
-        .btn { border: none; border-radius: 12px; padding: 13px 16px; font-size: 14px; font-weight: 700; cursor: pointer; transition: opacity .15s; }
-        .btn:active { opacity: .8; }
+        .btn { border: none; border-radius: 12px; padding: 13px 16px; font-size: 14px; font-weight: 700; cursor: pointer; }
         .btn-primary { background: var(--cyan); color: #061b26; flex: 1; }
+        .btn-violet { background: var(--violet); color: #0a0e14; flex: 1; }
         .btn-outline { background: transparent; color: var(--emerald); border: 1.5px solid var(--emerald); }
         .btn-ghost { background: var(--elev); color: var(--text); padding: 11px 14px; }
-        .btn-danger { background: #2e1418; color: var(--red); border: 1px solid rgba(255,82,82,.4); }
         .features { font-size: 12px; color: var(--muted); line-height: 1.8; }
         .features span { color: var(--emerald); margin-right: 6px; }
 
-        /* Chat */
-        #chat { flex: 1; display: flex; flex-direction: column; height: 100%; }
+        #chat { flex: 1; display: flex; flex-direction: column; min-height: 0; }
         .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 12px; display: flex; align-items: center; gap: 8px; }
         .avatar { width: 38px; height: 38px; border-radius: 50%; background: #0b2c3d; border: 1.5px solid var(--cyan); display: grid; place-items: center; color: var(--cyan); font-weight: 800; flex-shrink: 0; }
         .room-meta { flex: 1; min-width: 0; }
         .room-name { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .room-status { font-size: 11px; color: var(--cyan); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .icon-btn { background: transparent; border: none; color: var(--muted); font-size: 16px; padding: 6px; cursor: pointer; border-radius: 8px; }
-        .icon-btn:hover { background: var(--elev); }
         #messages { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
         .sys { align-self: center; background: var(--elev); border: 1px solid var(--border); color: var(--muted); font-size: 12px; padding: 5px 14px; border-radius: 99px; text-align: center; max-width: 90%; }
         .bubble { max-width: 82%; padding: 9px 13px; border-radius: 16px; border: 1px solid var(--border); word-break: break-word; line-height: 1.4; font-size: 15px; }
@@ -64,7 +64,6 @@
         .circle-btn { width: 42px; height: 42px; border-radius: 50%; border: none; background: var(--elev); color: var(--cyan); font-size: 18px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
         .circle-btn.send { background: var(--cyan); color: #061b26; }
 
-        /* Photo overlay & Toast */
         #photoModal { position: fixed; inset: 0; background: rgba(0,0,0,.96); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
         #photoModal img { max-width: 100%; max-height: 82vh; border-radius: 10px; }
         #photoModal .hint { color: var(--amber); font-size: 12px; font-weight: 700; margin-bottom: 12px; }
@@ -74,7 +73,14 @@
 </head>
 <body>
 <div class="wrap">
-    <!-- LOBBY -->
+    <div id="appBanner" class="hidden">
+        <span>Have Secrex installed on Android?</span>
+        <div class="row">
+            <a id="openAppBtn" href="#">Open in App</a>
+            <button id="dismissBannerBtn" title="Dismiss">✕</button>
+        </div>
+    </div>
+
     <div id="lobby">
         <div class="brand">
             <div class="brand-left">
@@ -88,45 +94,48 @@
         </div>
 
         <div class="card">
-            <label>Your Temporary Alias</label>
+            <label>Your Name / Alias</label>
             <div class="row">
-                <input id="aliasInput" maxlength="20" placeholder="Enter stealth alias..." autocomplete="off" />
+                <input id="aliasInput" maxlength="20" placeholder="Enter your alias..." autocomplete="off" />
                 <button class="btn btn-ghost" id="randAliasBtn" title="Random Alias">↻</button>
             </div>
         </div>
 
         <div class="card">
+            <label style="color:var(--violet);">Instant Shared Secret Phrase</label>
+            <input id="phraseInput" maxlength="60" placeholder="Both type the same phrase (e.g. blue mango 42)" autocomplete="off" />
+            <button class="btn btn-violet" id="phraseBtn">Connect by Secret Phrase</button>
+        </div>
+
+        <div class="card">
             <div class="row" style="justify-content:space-between;">
-                <label style="color:var(--cyan);">Encrypted Room</label>
-                <button class="btn btn-ghost" id="genRoomBtn" style="padding:5px 10px;font-size:12px;color:var(--emerald);">Generate New</button>
+                <label style="color:var(--cyan);">Temporary Encrypted Room</label>
+                <button class="btn btn-ghost" id="genRoomBtn" style="padding:5px 10px;font-size:12px;color:var(--emerald);">Generate</button>
             </div>
-            <label>Room Code</label>
-            <input id="roomInput" maxlength="12" placeholder="e.g. K7P9M2" autocomplete="off" />
-            <label>Secret Passkey (never sent to server)</label>
-            <input id="passInput" maxlength="32" placeholder="Shared secret passphrase" autocomplete="off" />
-            <div class="row" style="margin-top:6px;">
-                <button class="btn btn-primary" id="joinBtn">Enter Encrypted Room</button>
-                <button class="btn btn-outline" id="copyLinkLobbyBtn">Copy 1-Tap Link</button>
+            <input id="roomInput" maxlength="12" placeholder="Room Code (e.g. K7P9M2)" autocomplete="off" />
+            <input id="passInput" maxlength="32" placeholder="Secret Passkey" autocomplete="off" />
+            <div class="row">
+                <button class="btn btn-primary" id="joinBtn">Enter Room</button>
+                <button class="btn btn-outline" id="copyLinkLobbyBtn">Copy Link</button>
             </div>
         </div>
 
         <div class="card features">
             <div><span>✓</span>AES-256-GCM encrypted inside your browser before leaving your device</div>
-            <div><span>✓</span>Interoperable live with Secrex Android app &amp; iPhone Safari</div>
-            <div><span>✓</span>Zero accounts, zero cookies, zero history — close tab to shred RAM</div>
+            <div><span>✓</span>Works live with Secrex Android app via Secret Phrase or 1-Tap Magic Link</div>
+            <div><span>✓</span>Zero accounts, zero cookies — close tab to shred RAM</div>
         </div>
     </div>
 
-    <!-- CHAT -->
     <div id="chat" class="hidden">
         <div class="topbar">
-            <div class="avatar" id="roomAvatar">R</div>
+            <div class="avatar" id="roomAvatar">S</div>
             <div class="room-meta">
-                <div class="room-name" id="roomTitle">Room</div>
+                <div class="room-name" id="roomTitle">Chat</div>
                 <div class="room-status" id="roomStatus">Connecting...</div>
             </div>
             <div class="pill" id="ttlPill" title="Disappearing timer">TTL</div>
-            <button class="icon-btn" id="shareLinkBtn" title="Copy 1-Tap Invite Link">🔗</button>
+            <button class="icon-btn" id="shareLinkBtn" title="Copy 1-Tap Magic Link">🔗</button>
             <button class="icon-btn" id="nukeBtn" title="Wipe Everyone's RAM" style="color:var(--amber);">🗑</button>
             <button class="icon-btn" id="leaveBtn" title="Leave & Wipe" style="color:var(--red);">✕</button>
         </div>
@@ -155,7 +164,8 @@
       const ttlOptions = [0, 10, 30, 60];
       const clientId = "web-" + Math.random().toString(36).slice(2, 12);
 
-      let ws = null, aesKey = null, roomCode = "", passkey = "", alias = "";
+      let ws = null, aesKey = null, alias = "";
+      let activeMode = "room", activeId = "", activeSecret = "", activeTitle = "";
       let ttlIdx = 0, typingTimer = null, localTyping = false;
       let activeMessages = [], viewingPhotoId = null;
       const typingSet = new Set();
@@ -199,11 +209,10 @@
         return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
       }
 
-      // Matches Android SecrexCrypto.deriveRoomKey() byte-for-byte
-      async function deriveKey(code, secret) {
+      async function deriveKey(idOrRoom, secret) {
         const base = await crypto.subtle.importKey("raw", enc.encode(secret), "PBKDF2", false, ["deriveKey"]);
         return crypto.subtle.deriveKey(
-          { name: "PBKDF2", salt: enc.encode("secrex-e2ee-v1:" + code.toUpperCase()), iterations: 65536, hash: "SHA-256" },
+          { name: "PBKDF2", salt: enc.encode("secrex-e2ee-v1:" + idOrRoom.toUpperCase()), iterations: 65536, hash: "SHA-256" },
           base,
           { name: "AES-GCM", length: 256 },
           false,
@@ -231,7 +240,6 @@
         } catch { return null; }
       }
 
-      // IMA-ADPCM decoder (matches Android SecrexAudio.kt at 8000 Hz)
       function playAdpcmBase64(b64, onDone) {
         const IDX = [-1,-1,-1,-1,2,4,6,8,-1,-1,-1,-1,2,4,6,8];
         const STEP = [7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767];
@@ -267,12 +275,17 @@
         return d.getHours().toString().padStart(2, "0") + ":" + d.getMinutes().toString().padStart(2, "0");
       }
 
-      function shareInviteLink(code, pass) {
-        const cleanCode = code.trim().toUpperCase();
-        const cleanPass = pass.trim();
-        if (cleanCode.length < 4 || cleanPass.length < 4) return toast("Room Code & Passkey need 4+ chars");
-        const url = `${location.origin}/#${encodeURIComponent(cleanCode)}:${encodeURIComponent(cleanPass)}`;
-        navigator.clipboard?.writeText(url).then(() => toast("1-Tap Invite Link copied (key stays in #hash)")).catch(() => prompt("Copy this 1-Tap Invite Link:", url));
+      function currentShareUrl() {
+        if (activeMode === "direct") {
+          return `${location.origin}/#d=${encodeURIComponent(activeId)}:${encodeURIComponent(activeSecret)}:${encodeURIComponent(alias)}`;
+        }
+        return `${location.origin}/#${encodeURIComponent(activeId)}:${encodeURIComponent(activeSecret)}`;
+      }
+
+      function copyLink(url) {
+        navigator.clipboard?.writeText(url)
+          .then(() => toast("1-Tap Magic Link copied (key stays in #hash)"))
+          .catch(() => prompt("Copy 1-Tap Magic Link:", url));
       }
 
       function renderMessages() {
@@ -353,10 +366,10 @@
           $("roomStatus").textContent = Array.from(typingSet).slice(0, 2).join(", ") + " typing...";
           $("roomStatus").style.color = "var(--cyan)";
         } else if (count <= 1) {
-          $("roomStatus").textContent = "E2EE Ready • Tap 🔗 to invite friend";
+          $("roomStatus").textContent = activeMode === "direct" ? "Encrypted • Ready to send" : "Tap 🔗 to invite friend";
           $("roomStatus").style.color = "var(--amber)";
         } else {
-          $("roomStatus").textContent = `AES-256-GCM • ${count} in room`;
+          $("roomStatus").textContent = `Encrypted • ${count} online`;
           $("roomStatus").style.color = "var(--emerald)";
         }
       }
@@ -367,24 +380,28 @@
         ws.send(JSON.stringify({ t: "RELAY", d, noQueue }));
       }
 
-      async function enterRoom() {
+      async function openSession(mode, idOrCode, secret, displayTitle, deepLinkHref) {
         alias = ($("aliasInput").value.trim() || randAlias()).replace(/[|,]/g, "_");
-        roomCode = $("roomInput").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-        passkey = $("passInput").value.trim();
-        if (roomCode.length < 4 || passkey.length < 4) return toast("Room Code & Passkey must be 4+ characters");
+        activeMode = mode;
+        activeId = idOrCode.trim().toUpperCase();
+        activeSecret = secret.trim();
+        activeTitle = displayTitle;
 
-        $("joinBtn").disabled = true;
-        $("joinBtn").textContent = "Deriving AES-256 key...";
+        if (deepLinkHref) {
+          $("openAppBtn").href = deepLinkHref;
+          $("appBanner").classList.remove("hidden");
+        }
 
-        aesKey = await deriveKey(roomCode, passkey);
-        const roomHash = await sha256Hex("secrex-room:" + roomCode);
+        aesKey = await deriveKey(activeId, activeSecret);
+        const prefix = mode === "direct" ? "secrex-direct:" : "secrex-room:";
+        const roomHash = await sha256Hex(prefix + activeId);
         const wsProto = location.protocol === "https:" ? "wss://" : "ws://";
 
-        activeMessages = [{ sys: true, text: `AES-256-GCM active in Room ${roomCode} • RAM only` }];
+        activeMessages = [{ sys: true, text: `AES-256-GCM active • Zero history stored` }];
         $("lobby").classList.add("hidden");
         $("chat").classList.remove("hidden");
-        $("roomTitle").textContent = "Room " + roomCode;
-        $("roomAvatar").textContent = roomCode[0];
+        $("roomTitle").textContent = activeTitle;
+        $("roomAvatar").textContent = activeTitle[0].toUpperCase();
         renderMessages();
 
         let lastCount = 1;
@@ -408,7 +425,7 @@
           if (msg.t === "RELAY" && msg.d) {
             const plain = await decryptText(msg.d);
             if (!plain) {
-              activeMessages.push({ sys: true, text: "Blocked unreadable packet (wrong passkey)" });
+              activeMessages.push({ sys: true, text: "Blocked unreadable packet (wrong key)" });
               return renderMessages();
             }
             let pkt;
@@ -434,8 +451,8 @@
               typingSet.add(sender);
             } else if (type === "TYPE_OFF") {
               typingSet.delete(sender);
-            } else if (type === "HELLO") {
-              activeMessages.push({ sys: true, text: `${sender} joined the encrypted room` });
+            } else if (type === "HELLO" || type === "PAIR_ACK") {
+              activeMessages.push({ sys: true, text: `${sender} is online` });
               sendPacket({ t: "PONG", s: alias, tok: "" }, true);
             } else if (type === "BYE") {
               typingSet.delete(sender);
@@ -461,10 +478,9 @@
         if (sendBye && ws && ws.readyState === 1) sendPacket({ t: "BYE", s: alias }, true);
         if (ws) { try { ws.close(); } catch {} ws = null; }
         aesKey = null; activeMessages = []; typingSet.clear();
+        $("appBanner").classList.add("hidden");
         $("chat").classList.add("hidden");
         $("lobby").classList.remove("hidden");
-        $("joinBtn").disabled = false;
-        $("joinBtn").textContent = "Enter Encrypted Room";
       }
 
       async function sendText() {
@@ -484,21 +500,17 @@
         const url = URL.createObjectURL(file);
         img.onload = async () => {
           URL.revokeObjectURL(url);
-          const maxDim = 480;
-          const ratio = Math.min(maxDim / img.width, maxDim / img.height, 1);
+          const ratio = Math.min(480 / img.width, 480 / img.height, 1);
           const canvas = document.createElement("canvas");
           canvas.width = Math.max(1, Math.round(img.width * ratio));
           canvas.height = Math.max(1, Math.round(img.height * ratio));
           canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
 
           let q = 0.68, dataUrl = "";
-          do {
-            dataUrl = canvas.toDataURL("image/jpeg", q);
-            q -= 0.12;
-          } while (dataUrl.length > 25000 && q >= 0.2);
+          do { dataUrl = canvas.toDataURL("image/jpeg", q); q -= 0.12; } while (dataUrl.length > 25000 && q >= 0.2);
 
           const b64 = dataUrl.split(",")[1];
-          if (!b64 || b64.length > 26000) return toast("Photo too large after compression");
+          if (!b64 || b64.length > 26000) return toast("Photo too large");
           const ttl = ttlOptions[ttlIdx];
           const id = crypto.randomUUID ? crypto.randomUUID() : randToken(12);
           await sendPacket({ t: "PHOTO", id, s: alias, ttl, b64 }, false);
@@ -508,14 +520,36 @@
         img.src = url;
       }
 
-      // Event wiring
       $("aliasInput").value = randAlias();
       $("roomInput").value = randToken(6);
       $("passInput").value = randToken(8);
+      $("dismissBannerBtn").onclick = () => $("appBanner").classList.add("hidden");
       $("randAliasBtn").onclick = () => ($("aliasInput").value = randAlias());
-      $("genRoomBtn").onclick = () => { $("roomInput").value = randToken(6); $("passInput").value = randToken(8); toast("Generated fresh Room & Passkey"); };
-      $("copyLinkLobbyBtn").onclick = () => shareInviteLink($("roomInput").value, $("passInput").value);
-      $("joinBtn").onclick = enterRoom;
+      $("genRoomBtn").onclick = () => { $("roomInput").value = randToken(6); $("passInput").value = randToken(8); };
+      $("copyLinkLobbyBtn").onclick = () => {
+        const c = $("roomInput").value.trim().toUpperCase();
+        const p = $("passInput").value.trim();
+        if (c.length < 4 || p.length < 4) return toast("Room & Passkey need 4+ chars");
+        copyLink(`${location.origin}/#${encodeURIComponent(c)}:${encodeURIComponent(p)}`);
+      };
+
+      $("phraseBtn").onclick = async () => {
+        const norm = $("phraseInput").value.trim().toLowerCase().replace(/\s+/g, " ");
+        if (norm.length < 4) return toast("Enter a shared secret phrase (4+ chars)");
+        const chId = "PHR" + (await sha256Hex("secrex-phrase-id:" + norm)).slice(0, 16).toUpperCase();
+        const secret = (await sha256Hex("secrex-phrase-key:" + norm)).slice(0, 24);
+        const wsUrl = (location.protocol === "https:" ? "wss://" : "ws://") + location.host;
+        const appLink = `secrex://direct?id=${encodeURIComponent(chId)}&s=${encodeURIComponent(secret)}&n=${encodeURIComponent("Secret Chat")}&u=${encodeURIComponent(wsUrl)}`;
+        openSession("direct", chId, secret, "Secret Phrase Chat", appLink);
+      };
+
+      $("joinBtn").onclick = () => {
+        const c = $("roomInput").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+        const p = $("passInput").value.trim();
+        if (c.length < 4 || p.length < 4) return toast("Code & Passkey need 4+ chars");
+        openSession("room", c, p, "Room " + c, null);
+      };
+
       $("sendBtn").onclick = sendText;
       $("msgInput").onkeydown = (e) => { if (e.key === "Enter") sendText(); };
       $("msgInput").oninput = () => {
@@ -528,9 +562,8 @@
         const sec = ttlOptions[ttlIdx];
         $("ttlPill").textContent = sec === 0 ? "TTL" : sec + "s";
         $("ttlPill").className = sec === 0 ? "pill" : "pill warn";
-        toast(sec === 0 ? "Disappearing timer OFF" : `Messages self-destruct in ${sec}s`);
       };
-      $("shareLinkBtn").onclick = () => shareInviteLink(roomCode, passkey);
+      $("shareLinkBtn").onclick = () => copyLink(currentShareUrl());
       $("nukeBtn").onclick = async () => {
         await sendPacket({ t: "NUKE", s: alias }, true);
         activeMessages = [{ sys: true, text: "You wiped chat history from RAM" }];
@@ -548,7 +581,6 @@
         renderMessages();
       };
 
-      // 1-second TTL shredder
       setInterval(() => {
         const now = Date.now();
         const before = activeMessages.length;
@@ -556,17 +588,29 @@
         if (activeMessages.length !== before || activeMessages.some((m) => m.exp)) renderMessages();
       }, 1000);
 
-      // Auto-join from 1-Tap #ROOM:PASSKEY link & wipe key from browser URL bar
+      // Auto-join from #d=DIRECT_ID:SECRET:SENDER_NAME OR #ROOM:PASSKEY
       if (location.hash.length > 5 && location.hash.includes(":")) {
         const raw = location.hash.slice(1);
-        const sep = raw.indexOf(":");
-        const c = decodeURIComponent(raw.slice(0, sep));
-        const p = decodeURIComponent(raw.slice(sep + 1));
         history.replaceState(null, "", location.pathname);
-        if (c.length >= 4 && p.length >= 4) {
-          $("roomInput").value = c.toUpperCase();
-          $("passInput").value = p;
-          enterRoom();
+        const wsUrl = (location.protocol === "https:" ? "wss://" : "ws://") + location.host;
+
+        if (raw.startsWith("d=")) {
+          const parts = raw.slice(2).split(":");
+          const chId = decodeURIComponent(parts[0] || "");
+          const sec = decodeURIComponent(parts[1] || "");
+          const peerName = decodeURIComponent(parts[2] || "Direct Chat");
+          if (chId.length >= 6 && sec.length >= 8) {
+            const appLink = `secrex://direct?id=${encodeURIComponent(chId)}&s=${encodeURIComponent(sec)}&n=${encodeURIComponent(peerName)}&u=${encodeURIComponent(wsUrl)}`;
+            openSession("direct", chId, sec, peerName, appLink);
+          }
+        } else {
+          const sep = raw.indexOf(":");
+          const c = decodeURIComponent(raw.slice(0, sep));
+          const p = decodeURIComponent(raw.slice(sep + 1));
+          if (c.length >= 4 && p.length >= 4) {
+            const appLink = `secrex://room?c=${encodeURIComponent(c)}&p=${encodeURIComponent(p)}&u=${encodeURIComponent(wsUrl)}`;
+            openSession("room", c, p, "Room " + c.toUpperCase(), appLink);
+          }
         }
       }
     })();
