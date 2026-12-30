@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-    <title>Secrex — Instant Private Chat</title>
+    <title>Secrex — Instant Private Chat &amp; Calls</title>
     <style>
         :root {
           --bg: #0a0e14; --surface: #131922; --elev: #1b2430; --border: #263242;
@@ -13,7 +13,14 @@
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
         .hidden { display: none !important; }
-        .wrap { max-width: 560px; width: 100%; margin: 0 auto; height: 100%; display: flex; flex-direction: column; }
+        .wrap { max-width: 560px; width: 100%; margin: 0 auto; height: 100%; display: flex; flex-direction: column; position: relative; }
+
+        /* Block printing / Save-as-PDF completely */
+        @media print { body { display: none !important; } }
+
+        /* Prevent text selection, long-press save & drag inside chat */
+        #chat, #photoModal { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+        #chat input { user-select: text; -webkit-user-select: text; }
 
         #appBanner { background: #003d20; border-bottom: 1px solid rgba(0,230,118,.4); padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
         #appBanner span { font-size: 12px; color: var(--text); }
@@ -26,8 +33,9 @@
         .logo { width: 42px; height: 42px; border-radius: 12px; background: #0b2c3d; border: 1px solid rgba(56,189,248,.45); display: grid; place-items: center; color: var(--cyan); font-weight: 800; font-size: 18px; }
         .title { font-size: 20px; font-weight: 800; letter-spacing: 2px; }
         .sub { font-size: 11px; color: var(--muted); letter-spacing: 1px; margin-top: 2px; }
-        .pill { font-size: 10px; font-weight: 700; padding: 5px 10px; border-radius: 99px; border: 1px solid rgba(56,189,248,.4); background: rgba(56,189,248,.12); color: var(--cyan); letter-spacing: .8px; cursor: pointer; }
+        .pill { font-size: 10px; font-weight: 700; padding: 5px 9px; border-radius: 99px; border: 1px solid rgba(56,189,248,.4); background: rgba(56,189,248,.12); color: var(--cyan); letter-spacing: .7px; cursor: pointer; }
         .pill.warn { color: var(--amber); border-color: rgba(255,183,77,.45); background: rgba(255,183,77,.12); }
+        .pill.ok { color: var(--emerald); border-color: rgba(0,230,118,.45); background: rgba(0,230,118,.12); }
         .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
         label { font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: 1.1px; text-transform: uppercase; }
         input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 15px; outline: none; }
@@ -42,15 +50,30 @@
         .features span { color: var(--emerald); margin-right: 6px; }
 
         #chat { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-        .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 12px; display: flex; align-items: center; gap: 8px; }
-        .avatar { width: 38px; height: 38px; border-radius: 50%; background: #0b2c3d; border: 1.5px solid var(--cyan); display: grid; place-items: center; color: var(--cyan); font-weight: 800; flex-shrink: 0; }
+        .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 10px; display: flex; align-items: center; gap: 6px; }
+        .avatar { width: 36px; height: 36px; border-radius: 50%; background: #0b2c3d; border: 1.5px solid var(--cyan); display: grid; place-items: center; color: var(--cyan); font-weight: 800; flex-shrink: 0; }
         .room-meta { flex: 1; min-width: 0; }
-        .room-name { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .room-name { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .room-status { font-size: 11px; color: var(--cyan); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .icon-btn { background: transparent; border: none; color: var(--muted); font-size: 16px; padding: 6px; cursor: pointer; border-radius: 8px; }
+        .icon-btn { background: transparent; border: none; color: var(--muted); font-size: 16px; padding: 5px; cursor: pointer; border-radius: 8px; }
+        .icon-btn.active { background: rgba(0,230,118,.18); color: var(--emerald); }
+
+        /* Encrypted Call Bar */
+        #callBar { background: #0f241c; border-bottom: 1px solid rgba(0,230,118,.4); padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        #callBar.ringing { background: #211738; border-color: rgba(167,139,250,.55); }
+        .call-info { display: flex; flex-direction: column; min-width: 0; }
+        .call-title { font-size: 13px; font-weight: 700; color: var(--text); }
+        .call-sub { font-size: 11px; color: var(--emerald); }
+        .call-actions { display: flex; gap: 8px; }
+        .call-btn { border: none; border-radius: 10px; padding: 7px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+        .call-btn.accept { background: var(--emerald); color: #041c0f; }
+        .call-btn.decline, .call-btn.end { background: var(--red); color: #fff; }
+        .call-btn.mute { background: var(--elev); color: var(--text); border: 1px solid var(--border); }
+        .call-btn.mute.on { background: var(--amber); color: #0a0e14; }
+
         #messages { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
         .sys { align-self: center; background: var(--elev); border: 1px solid var(--border); color: var(--muted); font-size: 12px; padding: 5px 14px; border-radius: 99px; text-align: center; max-width: 90%; }
-        .bubble { max-width: 82%; padding: 9px 13px; border-radius: 16px; border: 1px solid var(--border); word-break: break-word; line-height: 1.4; font-size: 15px; }
+        .bubble { max-width: 82%; padding: 9px 13px; border-radius: 16px; border: 1px solid var(--border); word-break: break-word; line-height: 1.4; font-size: 15px; touch-action: manipulation; }
         .bubble.me { align-self: flex-end; background: var(--mine); border-color: rgba(0,230,118,.28); border-top-right-radius: 4px; }
         .bubble.peer { align-self: flex-start; background: var(--peer); border-top-left-radius: 4px; }
         .sender { font-size: 12px; font-weight: 700; margin-bottom: 2px; color: var(--cyan); }
@@ -59,15 +82,34 @@
         .tick.seen { color: var(--cyan); }
         .media-btn { color: var(--amber); font-weight: 700; cursor: pointer; font-size: 14px; }
         .media-btn.done { color: var(--muted); font-weight: 400; cursor: default; }
+
+        /* Hold-to-Peek Privacy Blur Mode */
+        #messages.blur-mode .bubble .msg-body { filter: blur(8px); transition: filter .12s ease; cursor: pointer; }
+        #messages.blur-mode .bubble.peeking .msg-body { filter: none; }
+
         .composer { background: var(--surface); border-top: 1px solid var(--border); padding: 10px; display: flex; gap: 8px; align-items: center; }
         .composer input { border-radius: 22px; padding: 10px 14px; }
         .circle-btn { width: 42px; height: 42px; border-radius: 50%; border: none; background: var(--elev); color: var(--cyan); font-size: 18px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
         .circle-btn.send { background: var(--cyan); color: #061b26; }
 
-        #photoModal { position: fixed; inset: 0; background: rgba(0,0,0,.96); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
-        #photoModal img { max-width: 100%; max-height: 82vh; border-radius: 10px; }
-        #photoModal .hint { color: var(--amber); font-size: 12px; font-weight: 700; margin-bottom: 12px; }
-        #toast { position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%); background: var(--elev); border: 1px solid var(--border); color: var(--text); padding: 9px 16px; border-radius: 12px; font-size: 13px; z-index: 60; opacity: 0; pointer-events: none; transition: opacity .2s; }
+        /* Anti-Screenshot Auto-Blackout Curtain */
+        #privacyShield { position: fixed; inset: 0; background: #05080d; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
+        #privacyShield .shield-icon { font-size: 40px; }
+        #privacyShield h3 { font-size: 18px; color: var(--emerald); }
+        #privacyShield p { font-size: 13px; color: var(--muted); max-width: 300px; line-height: 1.5; }
+
+        /* Hold-to-Reveal View-Once Photo Modal */
+        #photoModal { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 50; padding: 16px; touch-action: none; }
+        #photoStage { position: relative; max-width: 100%; max-height: 76vh; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 12px; }
+        #photoPreview { max-width: 100%; max-height: 76vh; border-radius: 10px; opacity: 0; filter: blur(28px); transition: opacity .1s, filter .1s; pointer-events: none; -webkit-user-drag: none; }
+        #photoModal.revealing #photoPreview { opacity: 1; filter: none; }
+        #photoWatermark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; opacity: 0; color: rgba(255,255,255,.22); font-size: 20px; font-weight: 800; letter-spacing: 3px; transform: rotate(-28deg); text-align: center; }
+        #photoModal.revealing #photoWatermark { opacity: 1; }
+        #photoHoldPrompt { position: absolute; background: rgba(19,25,34,.92); border: 1px solid var(--amber); color: var(--amber); padding: 14px 20px; border-radius: 14px; font-size: 13px; font-weight: 700; text-align: center; pointer-events: none; }
+        #photoModal.revealing #photoHoldPrompt { opacity: 0; }
+        #photoCloseBtn { position: absolute; top: 16px; right: 16px; background: rgba(255,255,255,.12); border: none; color: #fff; font-size: 18px; width: 38px; height: 38px; border-radius: 50%; cursor: pointer; }
+
+        #toast { position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%); background: var(--elev); border: 1px solid var(--border); color: var(--text); padding: 9px 16px; border-radius: 12px; font-size: 13px; z-index: 90; opacity: 0; pointer-events: none; transition: opacity .2s; }
         #toast.show { opacity: 1; }
     </style>
 </head>
@@ -87,7 +129,7 @@
                 <div class="logo">S</div>
                 <div>
                     <div class="title">SECREX</div>
-                    <div class="sub">ZERO-INSTALL E2EE • RAM ONLY</div>
+                    <div class="sub">E2EE CHAT &amp; VOICE CALLS • RAM ONLY</div>
                 </div>
             </div>
             <div class="pill">WEB CRYPTO</div>
@@ -121,9 +163,9 @@
         </div>
 
         <div class="card features">
-            <div><span>✓</span>AES-256-GCM encrypted inside your browser before leaving your device</div>
-            <div><span>✓</span>Works live with Secrex Android app via Secret Phrase or 1-Tap Magic Link</div>
-            <div><span>✓</span>Zero accounts, zero cookies — close tab to shred RAM</div>
+            <div><span>✓</span>AES-256-GCM chat &amp; live P2P encrypted voice calls (WebRTC)</div>
+            <div><span>✓</span>Anti-capture curtain: auto-blacks out on tab switch or snipping tool</div>
+            <div><span>✓</span>Hold-to-Peek privacy blur &amp; Hold-to-Reveal view-once photos</div>
         </div>
     </div>
 
@@ -134,10 +176,21 @@
                 <div class="room-name" id="roomTitle">Chat</div>
                 <div class="room-status" id="roomStatus">Connecting...</div>
             </div>
+            <button class="icon-btn" id="callBtn" title="Start Encrypted Voice Call" style="color:var(--emerald);">📞</button>
+            <button class="icon-btn" id="blurBtn" title="Privacy Blur Mode (Hold to Peek)">👁</button>
             <div class="pill" id="ttlPill" title="Disappearing timer">TTL</div>
             <button class="icon-btn" id="shareLinkBtn" title="Copy 1-Tap Magic Link">🔗</button>
             <button class="icon-btn" id="nukeBtn" title="Wipe Everyone's RAM" style="color:var(--amber);">🗑</button>
             <button class="icon-btn" id="leaveBtn" title="Leave & Wipe" style="color:var(--red);">✕</button>
+        </div>
+
+        <!-- Live Encrypted Call Bar -->
+        <div id="callBar" class="hidden">
+            <div class="call-info">
+                <div class="call-title" id="callTitle">Encrypted Call</div>
+                <div class="call-sub" id="callSub">Connecting...</div>
+            </div>
+            <div class="call-actions" id="callActions"></div>
         </div>
 
         <div id="messages"></div>
@@ -151,10 +204,25 @@
     </div>
 </div>
 
-<div id="photoModal" class="hidden">
-    <div class="hint">VIEW ONCE • TAP ANYWHERE TO SHRED FROM RAM</div>
-    <img id="photoPreview" alt="View-once encrypted photo" />
+<!-- Anti-Screenshot Auto-Blackout Curtain -->
+<div id="privacyShield" class="hidden">
+    <div class="shield-icon">🛡️</div>
+    <h3>Screen Protected</h3>
+    <p>Chat hidden automatically on focus loss or capture attempt. Tap below to resume.</p>
+    <button class="btn btn-outline" id="resumeShieldBtn" style="margin-top:8px;">Tap to Resume Chat</button>
 </div>
+
+<!-- Hold-to-Reveal View-Once Photo Modal -->
+<div id="photoModal" class="hidden">
+    <button id="photoCloseBtn" title="Cancel">✕</button>
+    <div id="photoStage">
+        <img id="photoPreview" alt="View-once encrypted photo" draggable="false" />
+        <div id="photoWatermark">SECREX PRIVATE</div>
+        <div id="photoHoldPrompt">PRESS &amp; HOLD TO REVEAL<br/><span style="font-size:11px;font-weight:400;color:#f1f5f9;">Shreds instantly when you release</span></div>
+    </div>
+</div>
+
+<audio id="remoteAudio" autoplay playsinline></audio>
 <div id="toast"></div>
 
 <script>
@@ -163,14 +231,22 @@
       const dec = new TextDecoder();
       const ttlOptions = [0, 10, 30, 60];
       const clientId = "web-" + Math.random().toString(36).slice(2, 12);
+      const RTC_CONFIG = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] };
 
       let ws = null, aesKey = null, alias = "";
       let activeMode = "room", activeId = "", activeSecret = "", activeTitle = "";
-      let ttlIdx = 0, typingTimer = null, localTyping = false;
-      let activeMessages = [], viewingPhotoId = null;
+      let ttlIdx = 0, typingTimer = null, localTyping = false, blurMode = false;
+      let activeMessages = [], viewingPhotoId = null, photoRevealed = false;
+      let suppressBlurUntil = 0, lastCount = 1;
       const typingSet = new Set();
 
+      // WebRTC Call State
+      let pc = null, localStream = null, callState = "idle"; // idle | outgoing | incoming | active
+      let callPeerName = "", pendingOfferSdp = null, pendingIce = [];
+      let isMuted = false, callTimerId = null, callSeconds = 0, ringIntervalId = null, ringAudioCtx = null;
+
       const $ = (id) => document.getElementById(id);
+      const inChat = () => !$("chat").classList.contains("hidden");
 
       function toast(text) {
         const el = $("toast");
@@ -240,6 +316,239 @@
         } catch { return null; }
       }
 
+      // === ANTI-SCREENSHOT DEFENSES ===
+      function activatePrivacyShield(alertPeer = false) {
+        if (!inChat()) return;
+        if (viewingPhotoId && photoRevealed) shredViewingPhoto();
+        else if (viewingPhotoId) cancelPhotoModal();
+        $("privacyShield").classList.remove("hidden");
+        if (alertPeer) {
+          try { navigator.clipboard?.writeText(""); } catch {}
+          sendPacket({ t: "SYS", b: `${alias} triggered a screenshot/capture shortcut` }, true);
+          activeMessages.push({ sys: true, text: "Capture shortcut blocked — peer alerted" });
+          renderMessages();
+        }
+      }
+
+      window.addEventListener("blur", () => {
+        if (Date.now() < suppressBlurUntil) return;
+        activatePrivacyShield(false);
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && Date.now() >= suppressBlurUntil) {
+          activatePrivacyShield(false);
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (!inChat()) return;
+        const isMacShot = e.metaKey && e.shiftKey && ["3", "4", "5"].includes(e.key);
+        const isPrintOrSave = (e.ctrlKey || e.metaKey) && ["p", "P", "s", "S"].includes(e.key);
+        if (e.key === "PrintScreen" || isMacShot || isPrintOrSave) {
+          e.preventDefault();
+          activatePrivacyShield(e.key === "PrintScreen" || isMacShot);
+        }
+      });
+
+      document.addEventListener("keyup", (e) => {
+        if (inChat() && e.key === "PrintScreen") activatePrivacyShield(true);
+      });
+
+      document.addEventListener("contextmenu", (e) => {
+        if (inChat() && e.target.tagName !== "INPUT") e.preventDefault();
+      });
+
+      $("resumeShieldBtn").onclick = () => $("privacyShield").classList.add("hidden");
+
+      // === LIVE ENCRYPTED VOICE CALL ENGINE (WebRTC) ===
+      function startRingtone() {
+        stopRingtone();
+        try {
+          ringAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const beep = () => {
+            if (!ringAudioCtx) return;
+            const osc = ringAudioCtx.createOscillator();
+            const gain = ringAudioCtx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(520, ringAudioCtx.currentTime);
+            gain.gain.setValueAtTime(0.08, ringAudioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ringAudioCtx.currentTime + 0.45);
+            osc.connect(gain);
+            gain.connect(ringAudioCtx.destination);
+            osc.start();
+            osc.stop(ringAudioCtx.currentTime + 0.45);
+          };
+          beep();
+          ringIntervalId = setInterval(beep, 1800);
+        } catch {}
+      }
+
+      function stopRingtone() {
+        if (ringIntervalId) { clearInterval(ringIntervalId); ringIntervalId = null; }
+        if (ringAudioCtx) { try { ringAudioCtx.close(); } catch {} ringAudioCtx = null; }
+      }
+
+      function fmtDuration(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, "0");
+        const s = String(sec % 60).padStart(2, "0");
+        return `${m}:${s}`;
+      }
+
+      function renderCallBar() {
+        const bar = $("callBar");
+        const actions = $("callActions");
+        actions.textContent = "";
+        if (callState === "idle") { bar.classList.add("hidden"); return; }
+
+        bar.classList.remove("hidden");
+        bar.classList.toggle("ringing", callState === "incoming");
+
+        if (callState === "outgoing") {
+          $("callTitle").textContent = "Calling peer...";
+          $("callSub").textContent = "Encrypted P2P Voice • Waiting for answer";
+          const endBtn = document.createElement("button");
+          endBtn.className = "call-btn end";
+          endBtn.textContent = "Cancel";
+          endBtn.onclick = () => endCall(true, "cancelled");
+          actions.appendChild(endBtn);
+        } else if (callState === "incoming") {
+          $("callTitle").textContent = `Incoming Call from ${callPeerName}`;
+          $("callSub").textContent = "End-to-end encrypted audio";
+          const acc = document.createElement("button");
+          acc.className = "call-btn accept";
+          acc.textContent = "Accept";
+          acc.onclick = acceptIncomingCall;
+          const decBtn = document.createElement("button");
+          decBtn.className = "call-btn decline";
+          decBtn.textContent = "Decline";
+          decBtn.onclick = () => endCall(true, "declined");
+          actions.append(acc, decBtn);
+        } else if (callState === "active") {
+          $("callTitle").textContent = `Encrypted Call • ${callPeerName || "Peer"}`;
+          $("callSub").textContent = `Live Audio • ${fmtDuration(callSeconds)}`;
+          const muteBtn = document.createElement("button");
+          muteBtn.className = "call-btn mute" + (isMuted ? " on" : "");
+          muteBtn.textContent = isMuted ? "Unmute" : "Mute";
+          muteBtn.onclick = () => {
+            isMuted = !isMuted;
+            localStream?.getAudioTracks().forEach((t) => (t.enabled = !isMuted));
+            renderCallBar();
+          };
+          const endBtn = document.createElement("button");
+          endBtn.className = "call-btn end";
+          endBtn.textContent = "End";
+          endBtn.onclick = () => endCall(true, "ended");
+          actions.append(muteBtn, endBtn);
+        }
+      }
+
+      function createPeerConnection() {
+        const conn = new RTCPeerConnection(RTC_CONFIG);
+        conn.onicecandidate = (ev) => {
+          if (ev.candidate) {
+            sendPacket({ t: "CALL_ICE", s: alias, cand: ev.candidate.toJSON() }, true);
+          }
+        };
+        conn.ontrack = (ev) => {
+          const audio = $("remoteAudio");
+          if (ev.streams && ev.streams[0]) {
+            audio.srcObject = ev.streams[0];
+            audio.play().catch(() => {});
+          }
+        };
+        conn.onconnectionstatechange = () => {
+          if (conn.connectionState === "connected" && callState !== "active") {
+            callState = "active";
+            callSeconds = 0;
+            clearInterval(callTimerId);
+            callTimerId = setInterval(() => { callSeconds++; renderCallBar(); }, 1000);
+            renderCallBar();
+          } else if (["failed", "disconnected", "closed"].includes(conn.connectionState) && callState !== "idle") {
+            endCall(false, "disconnected");
+          }
+        };
+        return conn;
+      }
+
+      async function drainPendingIce() {
+        if (!pc || !pc.remoteDescription) return;
+        while (pendingIce.length > 0) {
+          const c = pendingIce.shift();
+          try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch {}
+        }
+      }
+
+      async function startCall() {
+        if (callState !== "idle") return toast("Call already in progress");
+        if (lastCount < 2) return toast("Wait for your peer to join before calling");
+        if (!navigator.mediaDevices?.getUserMedia) return toast("Microphone calls require HTTPS");
+
+        suppressBlurUntil = Date.now() + 5000;
+        try {
+          localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch {
+          return toast("Microphone permission denied");
+        }
+
+        callState = "outgoing";
+        callPeerName = activeTitle;
+        pendingIce = [];
+        pc = createPeerConnection();
+        localStream.getTracks().forEach((t) => pc.addTrack(t, localStream));
+
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await sendPacket({ t: "CALL_OFFER", s: alias, sdp: offer.sdp }, true);
+        renderCallBar();
+      }
+
+      async function acceptIncomingCall() {
+        if (callState !== "incoming" || !pendingOfferSdp) return;
+        stopRingtone();
+        suppressBlurUntil = Date.now() + 5000;
+        try {
+          localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch {
+          toast("Microphone permission denied");
+          return endCall(true, "declined");
+        }
+
+        pc = createPeerConnection();
+        localStream.getTracks().forEach((t) => pc.addTrack(t, localStream));
+        await pc.setRemoteDescription(new RTCSessionDescription({ type: "offer", sdp: pendingOfferSdp }));
+        pendingOfferSdp = null;
+        await drainPendingIce();
+
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        await sendPacket({ t: "CALL_ANSWER", s: alias, sdp: answer.sdp }, true);
+
+        callState = "active";
+        callSeconds = 0;
+        clearInterval(callTimerId);
+        callTimerId = setInterval(() => { callSeconds++; renderCallBar(); }, 1000);
+        renderCallBar();
+      }
+
+      function endCall(notifyPeer, reason = "ended") {
+        stopRingtone();
+        clearInterval(callTimerId);
+        callTimerId = null;
+        if (notifyPeer && ws && ws.readyState === 1) {
+          sendPacket({ t: "CALL_END", s: alias, reason }, true);
+        }
+        if (pc) { try { pc.close(); } catch {} pc = null; }
+        if (localStream) { localStream.getTracks().forEach((t) => t.stop()); localStream = null; }
+        $("remoteAudio").srcObject = null;
+        pendingOfferSdp = null;
+        pendingIce = [];
+        isMuted = false;
+        callState = "idle";
+        renderCallBar();
+      }
+
+      // === AUDIO VOICE NOTE DECODER (Matches Android IMA-ADPCM 8kHz) ===
       function playAdpcmBase64(b64, onDone) {
         const IDX = [-1,-1,-1,-1,2,4,6,8,-1,-1,-1,-1,2,4,6,8];
         const STEP = [7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767];
@@ -288,9 +597,47 @@
           .catch(() => prompt("Copy 1-Tap Magic Link:", url));
       }
 
+      // === HOLD-TO-REVEAL PHOTO MODAL ===
+      function openPhotoModal(m) {
+        viewingPhotoId = m.id;
+        photoRevealed = false;
+        $("photoPreview").src = "data:image/jpeg;base64," + m.b64;
+        $("photoWatermark").textContent = `SECREX • ${alias} • ${nowTime()}`;
+        $("photoModal").classList.remove("hidden", "revealing");
+      }
+
+      function cancelPhotoModal() {
+        $("photoModal").classList.add("hidden");
+        $("photoModal").classList.remove("revealing");
+        $("photoPreview").src = "";
+        viewingPhotoId = null;
+        photoRevealed = false;
+      }
+
+      function shredViewingPhoto() {
+        const id = viewingPhotoId;
+        cancelPhotoModal();
+        const hit = activeMessages.find((m) => m.id === id);
+        if (hit) { hit.b64 = null; hit.opened = true; }
+        renderMessages();
+      }
+
+      $("photoModal").addEventListener("pointerdown", (e) => {
+        if (e.target.id === "photoCloseBtn") return;
+        photoRevealed = true;
+        $("photoModal").classList.add("revealing");
+      });
+      ["pointerup", "pointercancel"].forEach((evName) => {
+        $("photoModal").addEventListener(evName, () => {
+          if (photoRevealed) shredViewingPhoto();
+        });
+      });
+      $("photoCloseBtn").onclick = cancelPhotoModal;
+
       function renderMessages() {
         const box = $("messages");
         box.textContent = "";
+        box.classList.toggle("blur-mode", blurMode);
         const now = Date.now();
         for (const m of activeMessages) {
           if (m.sys) {
@@ -311,18 +658,13 @@
           }
 
           const body = document.createElement("div");
+          body.className = "msg-body";
           if (m.isPhoto) {
-            body.className = "media-btn" + (m.opened ? " done" : "");
-            body.textContent = m.opened ? "Photo viewed & shredded" : "🔒 View-Once Photo • Tap to reveal";
-            if (!m.opened && m.b64) {
-              body.onclick = () => {
-                viewingPhotoId = m.id;
-                $("photoPreview").src = "data:image/jpeg;base64," + m.b64;
-                $("photoModal").classList.remove("hidden");
-              };
-            }
+            body.className += " media-btn" + (m.opened ? " done" : "");
+            body.textContent = m.opened ? "Photo viewed & shredded" : "🔒 View-Once Photo • Hold to reveal";
+            if (!m.opened && m.b64) body.onclick = () => openPhotoModal(m);
           } else if (m.isVoice) {
-            body.className = "media-btn" + (m.opened ? " done" : "");
+            body.className += " media-btn" + (m.opened ? " done" : "");
             body.textContent = m.opened ? "Voice note played & shredded" : `▶ Listen-Once Voice (${m.dur}s) • Tap to play`;
             if (!m.opened && m.b64) {
               body.onclick = () => {
@@ -334,6 +676,11 @@
             }
           } else {
             body.textContent = m.text;
+            // Hold-to-Peek when Privacy Blur Mode is ON
+            wrap.addEventListener("pointerdown", () => { if (blurMode) wrap.classList.add("peeking"); });
+            ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => {
+              wrap.addEventListener(ev, () => wrap.classList.remove("peeking"));
+            });
           }
           wrap.appendChild(body);
 
@@ -366,7 +713,7 @@
           $("roomStatus").textContent = Array.from(typingSet).slice(0, 2).join(", ") + " typing...";
           $("roomStatus").style.color = "var(--cyan)";
         } else if (count <= 1) {
-          $("roomStatus").textContent = activeMode === "direct" ? "Encrypted • Ready to send" : "Tap 🔗 to invite friend";
+          $("roomStatus").textContent = activeMode === "direct" ? "Encrypted • Waiting for peer" : "Tap 🔗 to invite friend";
           $("roomStatus").style.color = "var(--amber)";
         } else {
           $("roomStatus").textContent = `Encrypted • ${count} online`;
@@ -397,14 +744,14 @@
         const roomHash = await sha256Hex(prefix + activeId);
         const wsProto = location.protocol === "https:" ? "wss://" : "ws://";
 
-        activeMessages = [{ sys: true, text: `AES-256-GCM active • Zero history stored` }];
+        activeMessages = [{ sys: true, text: "AES-256-GCM active • Tap 📞 to call • Tap 👁 for blur shield" }];
         $("lobby").classList.add("hidden");
         $("chat").classList.remove("hidden");
         $("roomTitle").textContent = activeTitle;
         $("roomAvatar").textContent = activeTitle[0].toUpperCase();
         renderMessages();
 
-        let lastCount = 1;
+        lastCount = 1;
         ws = new WebSocket(wsProto + location.host);
 
         ws.onopen = async () => {
@@ -418,7 +765,10 @@
           try { msg = JSON.parse(ev.data); } catch { return; }
           if (msg.t === "COUNT") {
             lastCount = msg.n || 1;
-            if (lastCount <= 1) typingSet.clear();
+            if (lastCount <= 1) {
+              typingSet.clear();
+              if (callState !== "idle") endCall(false, "peer left");
+            }
             updateSubtitle(lastCount);
             return;
           }
@@ -456,10 +806,47 @@
               sendPacket({ t: "PONG", s: alias, tok: "" }, true);
             } else if (type === "BYE") {
               typingSet.delete(sender);
+              if (callState !== "idle") endCall(false, "peer left");
               activeMessages.push({ sys: true, text: `${sender} went offline` });
             } else if (type === "NUKE") {
               typingSet.clear();
               activeMessages = [{ sys: true, text: `${sender} wiped chat from RAM` }];
+            } else if (type === "SYS" && pkt.b) {
+              activeMessages.push({ sys: true, text: pkt.b });
+            } else if (type === "CALL_OFFER" && pkt.sdp) {
+              if (callState !== "idle") {
+                sendPacket({ t: "CALL_END", s: alias, reason: "busy" }, true);
+                return;
+              }
+              callState = "incoming";
+              callPeerName = sender;
+              pendingOfferSdp = pkt.sdp;
+              pendingIce = [];
+              startRingtone();
+              renderCallBar();
+              return;
+            } else if (type === "CALL_ANSWER" && pkt.sdp && pc && callState === "outgoing") {
+              callPeerName = sender;
+              await pc.setRemoteDescription(new RTCSessionDescription({ type: "answer", sdp: pkt.sdp }));
+              await drainPendingIce();
+              callState = "active";
+              callSeconds = 0;
+              clearInterval(callTimerId);
+              callTimerId = setInterval(() => { callSeconds++; renderCallBar(); }, 1000);
+              renderCallBar();
+              return;
+            } else if (type === "CALL_ICE" && pkt.cand) {
+              if (pc && pc.remoteDescription) {
+                try { await pc.addIceCandidate(new RTCIceCandidate(pkt.cand)); } catch {}
+              } else {
+                pendingIce.push(pkt.cand);
+              }
+              return;
+            } else if (type === "CALL_END") {
+              if (callState !== "idle") {
+                endCall(false);
+                activeMessages.push({ sys: true, text: `Call ${pkt.reason || "ended"} by ${sender}` });
+              }
             }
             updateSubtitle(lastCount);
             renderMessages();
@@ -467,7 +854,7 @@
         };
 
         ws.onclose = () => {
-          if (!$("chat").classList.contains("hidden")) {
+          if (inChat()) {
             toast("Disconnected. Chat wiped from RAM.");
             leaveRoom(false);
           }
@@ -475,9 +862,12 @@
       }
 
       function leaveRoom(sendBye = true) {
+        endCall(sendBye, "ended");
         if (sendBye && ws && ws.readyState === 1) sendPacket({ t: "BYE", s: alias }, true);
         if (ws) { try { ws.close(); } catch {} ws = null; }
-        aesKey = null; activeMessages = []; typingSet.clear();
+        aesKey = null; activeMessages = []; typingSet.clear(); blurMode = false;
+        $("blurBtn").classList.remove("active");
+        $("privacyShield").classList.add("hidden");
         $("appBanner").classList.add("hidden");
         $("chat").classList.add("hidden");
         $("lobby").classList.remove("hidden");
@@ -520,6 +910,7 @@
         img.src = url;
       }
 
+      // Event Wiring
       $("aliasInput").value = randAlias();
       $("roomInput").value = randToken(6);
       $("passInput").value = randToken(8);
@@ -550,6 +941,14 @@
         openSession("room", c, p, "Room " + c, null);
       };
 
+      $("callBtn").onclick = startCall;
+      $("blurBtn").onclick = () => {
+        blurMode = !blurMode;
+        $("blurBtn").classList.toggle("active", blurMode);
+        renderMessages();
+        toast(blurMode ? "Privacy Blur ON — Hold any message to peek" : "Privacy Blur OFF");
+      };
+
       $("sendBtn").onclick = sendText;
       $("msgInput").onkeydown = (e) => { if (e.key === "Enter") sendText(); };
       $("msgInput").oninput = () => {
@@ -570,16 +969,8 @@
         renderMessages();
       };
       $("leaveBtn").onclick = () => leaveRoom(true);
-      $("photoBtn").onclick = () => $("photoInput").click();
+      $("photoBtn").onclick = () => { suppressBlurUntil = Date.now() + 8000; $("photoInput").click(); };
       $("photoInput").onchange = (e) => { if (e.target.files[0]) sendPhotoFile(e.target.files[0]); e.target.value = ""; };
-      $("photoModal").onclick = () => {
-        $("photoModal").classList.add("hidden");
-        $("photoPreview").src = "";
-        const hit = activeMessages.find((m) => m.id === viewingPhotoId);
-        if (hit) { hit.b64 = null; hit.opened = true; }
-        viewingPhotoId = null;
-        renderMessages();
-      };
 
       setInterval(() => {
         const now = Date.now();
@@ -588,7 +979,6 @@
         if (activeMessages.length !== before || activeMessages.some((m) => m.exp)) renderMessages();
       }, 1000);
 
-      // Auto-join from #d=DIRECT_ID:SECRET:SENDER_NAME OR #ROOM:PASSKEY
       if (location.hash.length > 5 && location.hash.includes(":")) {
         const raw = location.hash.slice(1);
         history.replaceState(null, "", location.pathname);
