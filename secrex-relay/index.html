@@ -15,10 +15,8 @@
         .hidden { display: none !important; }
         .wrap { max-width: 560px; width: 100%; margin: 0 auto; height: 100%; display: flex; flex-direction: column; position: relative; }
 
-        /* Block printing / Save-as-PDF completely */
         @media print { body { display: none !important; } }
 
-        /* Prevent text selection, long-press save & drag inside chat */
         #chat, #photoModal { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
         #chat input { user-select: text; -webkit-user-select: text; }
 
@@ -58,7 +56,6 @@
         .icon-btn { background: transparent; border: none; color: var(--muted); font-size: 16px; padding: 5px; cursor: pointer; border-radius: 8px; }
         .icon-btn.active { background: rgba(0,230,118,.18); color: var(--emerald); }
 
-        /* Encrypted Call Bar */
         #callBar { background: #0f241c; border-bottom: 1px solid rgba(0,230,118,.4); padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
         #callBar.ringing { background: #211738; border-color: rgba(167,139,250,.55); }
         .call-info { display: flex; flex-direction: column; min-width: 0; }
@@ -83,8 +80,7 @@
         .media-btn { color: var(--amber); font-weight: 700; cursor: pointer; font-size: 14px; }
         .media-btn.done { color: var(--muted); font-weight: 400; cursor: default; }
 
-        /* Hold-to-Peek Privacy Blur Mode */
-        #messages.blur-mode .bubble .msg-body { filter: blur(8px); transition: filter .12s ease; cursor: pointer; }
+        #messages.blur-mode .bubble .msg-body { filter: blur(9px); transition: filter .12s ease; cursor: pointer; }
         #messages.blur-mode .bubble.peeking .msg-body { filter: none; }
 
         .composer { background: var(--surface); border-top: 1px solid var(--border); padding: 10px; display: flex; gap: 8px; align-items: center; }
@@ -92,13 +88,11 @@
         .circle-btn { width: 42px; height: 42px; border-radius: 50%; border: none; background: var(--elev); color: var(--cyan); font-size: 18px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
         .circle-btn.send { background: var(--cyan); color: #061b26; }
 
-        /* Anti-Screenshot Auto-Blackout Curtain */
         #privacyShield { position: fixed; inset: 0; background: #05080d; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
         #privacyShield .shield-icon { font-size: 40px; }
         #privacyShield h3 { font-size: 18px; color: var(--emerald); }
         #privacyShield p { font-size: 13px; color: var(--muted); max-width: 300px; line-height: 1.5; }
 
-        /* Hold-to-Reveal View-Once Photo Modal */
         #photoModal { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 50; padding: 16px; touch-action: none; }
         #photoStage { position: relative; max-width: 100%; max-height: 76vh; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 12px; }
         #photoPreview { max-width: 100%; max-height: 76vh; border-radius: 10px; opacity: 0; filter: blur(28px); transition: opacity .1s, filter .1s; pointer-events: none; -webkit-user-drag: none; }
@@ -164,8 +158,8 @@
 
         <div class="card features">
             <div><span>✓</span>AES-256-GCM chat &amp; live P2P encrypted voice calls (WebRTC)</div>
-            <div><span>✓</span>Anti-capture curtain: auto-blacks out on tab switch or snipping tool</div>
-            <div><span>✓</span>Hold-to-Peek privacy blur &amp; Hold-to-Reveal view-once photos</div>
+            <div><span>✓</span>Privacy Blur ON by default — hold any bubble to peek, auto-blacks out on focus loss</div>
+            <div><span>✓</span>Hold-to-Reveal view-once photos that shred instantly from RAM</div>
         </div>
     </div>
 
@@ -177,14 +171,13 @@
                 <div class="room-status" id="roomStatus">Connecting...</div>
             </div>
             <button class="icon-btn" id="callBtn" title="Start Encrypted Voice Call" style="color:var(--emerald);">📞</button>
-            <button class="icon-btn" id="blurBtn" title="Privacy Blur Mode (Hold to Peek)">👁</button>
+            <button class="icon-btn active" id="blurBtn" title="Privacy Blur Mode (Hold to Peek)">👁</button>
             <div class="pill" id="ttlPill" title="Disappearing timer">TTL</div>
             <button class="icon-btn" id="shareLinkBtn" title="Copy 1-Tap Magic Link">🔗</button>
             <button class="icon-btn" id="nukeBtn" title="Wipe Everyone's RAM" style="color:var(--amber);">🗑</button>
             <button class="icon-btn" id="leaveBtn" title="Leave & Wipe" style="color:var(--red);">✕</button>
         </div>
 
-        <!-- Live Encrypted Call Bar -->
         <div id="callBar" class="hidden">
             <div class="call-info">
                 <div class="call-title" id="callTitle">Encrypted Call</div>
@@ -193,7 +186,7 @@
             <div class="call-actions" id="callActions"></div>
         </div>
 
-        <div id="messages"></div>
+        <div id="messages" class="blur-mode"></div>
 
         <div class="composer">
             <input type="file" id="photoInput" accept="image/*" class="hidden" />
@@ -204,7 +197,6 @@
     </div>
 </div>
 
-<!-- Anti-Screenshot Auto-Blackout Curtain -->
 <div id="privacyShield" class="hidden">
     <div class="shield-icon">🛡️</div>
     <h3>Screen Protected</h3>
@@ -212,7 +204,6 @@
     <button class="btn btn-outline" id="resumeShieldBtn" style="margin-top:8px;">Tap to Resume Chat</button>
 </div>
 
-<!-- Hold-to-Reveal View-Once Photo Modal -->
 <div id="photoModal" class="hidden">
     <button id="photoCloseBtn" title="Cancel">✕</button>
     <div id="photoStage">
@@ -676,7 +667,6 @@
             }
           } else {
             body.textContent = m.text;
-            // Hold-to-Peek when Privacy Blur Mode is ON
             wrap.addEventListener("pointerdown", () => { if (blurMode) wrap.classList.add("peeking"); });
             ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => {
               wrap.addEventListener(ev, () => wrap.classList.remove("peeking"));
@@ -744,11 +734,13 @@
         const roomHash = await sha256Hex(prefix + activeId);
         const wsProto = location.protocol === "https:" ? "wss://" : "ws://";
 
-        activeMessages = [{ sys: true, text: "AES-256-GCM active • Tap 📞 to call • Tap 👁 for blur shield" }];
-        $("lobby").classList.add("hidden");
-        $("chat").classList.remove("hidden");
+        // Privacy Blur starts ON by default so screenshots cannot capture plain messages
         blurMode = true;
         $("blurBtn").classList.add("active");
+
+        activeMessages = [{ sys: true, text: "Privacy Blur ON — Hold any message to peek • Tap 📞 to call" }];
+        $("lobby").classList.add("hidden");
+        $("chat").classList.remove("hidden");
         $("roomTitle").textContent = activeTitle;
         $("roomAvatar").textContent = activeTitle[0].toUpperCase();
         renderMessages();
@@ -867,8 +859,8 @@
         endCall(sendBye, "ended");
         if (sendBye && ws && ws.readyState === 1) sendPacket({ t: "BYE", s: alias }, true);
         if (ws) { try { ws.close(); } catch {} ws = null; }
-        aesKey = null; activeMessages = []; typingSet.clear(); blurMode = false;
-        $("blurBtn").classList.remove("active");
+        aesKey = null; activeMessages = []; typingSet.clear(); blurMode = true;
+        $("blurBtn").classList.add("active");
         $("privacyShield").classList.add("hidden");
         $("appBanner").classList.add("hidden");
         $("chat").classList.add("hidden");
