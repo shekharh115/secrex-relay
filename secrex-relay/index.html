@@ -235,7 +235,7 @@
 
       let ws = null, aesKey = null, alias = "";
       let activeMode = "room", activeId = "", activeSecret = "", activeTitle = "";
-      let ttlIdx = 0, typingTimer = null, localTyping = false, blurMode = false;
+      let ttlIdx = 0, typingTimer = null, localTyping = false, blurMode = true;
       let activeMessages = [], viewingPhotoId = null, photoRevealed = false;
       let suppressBlurUntil = 0, lastCount = 1;
       const typingSet = new Set();
@@ -747,6 +747,8 @@
         activeMessages = [{ sys: true, text: "AES-256-GCM active • Tap 📞 to call • Tap 👁 for blur shield" }];
         $("lobby").classList.add("hidden");
         $("chat").classList.remove("hidden");
+        blurMode = true;
+        $("blurBtn").classList.add("active");
         $("roomTitle").textContent = activeTitle;
         $("roomAvatar").textContent = activeTitle[0].toUpperCase();
         renderMessages();
